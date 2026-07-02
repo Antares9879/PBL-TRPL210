@@ -155,8 +155,8 @@ function bindEvents() {
     });
 
     // Tombol tutup modal
-    document.querySelector('[data-close-modal="modal-area"]')?.addEventListener('click', () => {
-        closeModal('modal-area');
+    document.querySelectorAll('[data-close-modal="modal-area"]')?.forEach(btn => {
+        btn.addEventListener('click', () => closeModal('modal-area'));
     });
 
     // Update circle saat radius berubah (range slider)
