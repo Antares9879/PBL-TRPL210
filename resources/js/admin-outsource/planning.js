@@ -382,9 +382,34 @@ function _bindGridEvents() {
         if (!cell) return;
 
         const rect = cell.getBoundingClientRect();
-        editor.style.top     = (rect.bottom + window.scrollY + 4) + 'px';
-        editor.style.left    = Math.min(rect.left, window.innerWidth - 200) + 'px';
-        editor.style.display = 'block';
+        const margin = 8;
+
+        // Ukur dimensi editor dulu tanpa flicker
+        editor.style.visibility = 'hidden';
+        editor.style.display    = 'block';
+        const editorW = editor.offsetWidth;
+        const editorH = editor.offsetHeight;
+
+        // Vertikal: buka ke bawah kalau muat, kalau tidak buka ke atas
+        // (koordinat murni viewport-relative karena .cell-editor position:fixed)
+        const spaceBelow = window.innerHeight - rect.bottom;
+        const spaceAbove = rect.top;
+        let top;
+        if (spaceBelow >= editorH + margin || spaceBelow >= spaceAbove) {
+            top = rect.bottom + 4;
+        } else {
+            top = rect.top - editorH - 4;
+        }
+        top = Math.max(margin, Math.min(top, window.innerHeight - editorH - margin));
+
+        // Horizontal: klaim berdasarkan lebar asli editor
+        let left = rect.left;
+        const maxLeft = window.innerWidth - editorW - margin;
+        left = Math.max(margin, Math.min(left, maxLeft));
+
+        editor.style.top        = top + 'px';
+        editor.style.left       = left + 'px';
+        editor.style.visibility = '';
 
         document.getElementById('cell-editor-info').textContent =
             `${cell.dataset.namaKaryawan} — ${fmtTanggal(cell.dataset.tgl)}`;
