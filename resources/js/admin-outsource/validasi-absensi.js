@@ -182,16 +182,32 @@ function renderValidasi(rows) {
 // ══════════════════════════════════════════════════════════════════════
 
 function setupCheckboxHandlers() {
-    // Select All
-    document.addEventListener('change', (e) => {
-        if (e.target.id === 'select-all-checkbox') {
+    const selectAll = document.getElementById('select-all-checkbox');
+    if (selectAll) {
+        selectAll.addEventListener('change', (e) => {
+            const checked = e.target.checked;
             const checkboxes = document.querySelectorAll('.absensi-checkbox');
+            selectedAbsensiIds.clear();
+            selectedAbsensiData.clear();
+
             checkboxes.forEach(cb => {
-                cb.checked = e.target.checked;
-                toggleSelection(cb);
+                cb.checked = checked;
+                if (checked) {
+                    try {
+                        const data = JSON.parse(cb.dataset.json);
+                        selectedAbsensiIds.add(parseInt(cb.value));
+                        selectedAbsensiData.set(parseInt(cb.value), data);
+                    } catch (err) {
+                        console.error('Error parsing absensi data:', err);
+                    }
+                }
             });
-        }
-        
+
+            updateBulkActionBar();
+        });
+    }
+
+    document.addEventListener('change', (e) => {
         if (e.target.classList.contains('absensi-checkbox')) {
             toggleSelection(e.target);
         }
