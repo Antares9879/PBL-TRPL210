@@ -496,7 +496,6 @@ Politeknik Negeri Batam
 ### Anggota Tim
 - **[William Fitzgerald Valentino Djo]** - [4342511028] - [Business & System Analyst]
 - **[Muhammad Rafly Rizky Wahyudi]** - [4342511002] - [Full-Stack Developer]
-- **[Rivaldi Amara]** - [4342511010] - [Frontend & UI/UX Designer]
 - **[Kelvin Pramana Putra]** - [4342511011] - [Quality Assurance (QA)]
 - **[Akut Wibowo Tri Kristi]** - [4342511014] - [Database Designer]
 

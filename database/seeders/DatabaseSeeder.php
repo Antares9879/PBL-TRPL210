@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
 
 class DatabaseSeeder extends Seeder
 {
@@ -17,14 +18,30 @@ class DatabaseSeeder extends Seeder
      *   - DepartemenSeeder
      *   - PerusahaanOutsourceSeeder
      *   - KonfigurasiAreaSeeder   (butuh id_pengguna dari PenggunaSeeder)
+     *
+     * GUARD: start.sh menjalankan `php artisan db:seed --force` di SETIAP
+     * container start (bukan cuma migrate). Tanpa guard ini, tiap
+     * restart/redeploy di Railway akan menjalankan ulang seluruh proses
+     * seeding, termasuk PenggunaSeeder.
+     *
+     * Guard ini mengecek apakah tabel `pengguna` sudah berisi data.
+     * Jika sudah, seluruh proses seeding di-skip (termasuk ShiftSeeder &
+     * JenisIzinSeeder). Konsekuensinya: kalau nanti menambah data
+     * referensi baru (misal shift ke-5), guard ini akan ikut men-skip-nya
+     * juga — perlu dijalankan manual via
+     * `php artisan db:seed --class=ShiftSeeder` saat deploy tersebut.
      */
     public function run(): void
     {
+        if (DB::table('pengguna')->exists()) {
+            $this->command->info('DatabaseSeeder: dilewati, tabel pengguna sudah berisi data (seed hanya jalan sekali).');
+            return;
+        }
+
         $this->call([
             ShiftSeeder::class,
             JenisIzinSeeder::class,
             PenggunaSeeder::class,
         ]);
     }
-}   
-
+}
