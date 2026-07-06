@@ -22,6 +22,7 @@ import {
     formatMinutes,
     getBadgeHtml,
     getBulanNama,
+    getTodayLocalString,
     _escapeHtml,
 } from './_utils.js';
 
@@ -96,7 +97,7 @@ function renderShiftHariIni(jadwalRes) {
         return;
     }
 
-    const today = new Date().toISOString().split('T')[0];
+    const today = getTodayLocalString();
     const jadwalList = jadwalRes.value.data?.jadwal ?? [];
     const jadwalHariIni = jadwalList.find((j) => j.tanggal_kerja === today);
 
@@ -135,7 +136,7 @@ function renderAbsensiHariIni(jadwalRes) {
         return;
     }
 
-    const today = new Date().toISOString().split('T')[0];
+    const today = getTodayLocalString();
     const jadwalList = jadwalRes.value.data?.jadwal ?? [];
     const jadwalHariIni = jadwalList.find((j) => j.tanggal_kerja === today);
     const absensi = jadwalHariIni?.absensi ?? null;

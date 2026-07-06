@@ -38,6 +38,7 @@ import {
     watchGps,
     clearGpsWatch,
     renderSkeleton,
+    getTodayLocalString,
     _escapeHtml,
 } from './_utils.js';
 
@@ -151,7 +152,7 @@ async function loadAbsensiStatus() {
         return;
     }
 
-    const today      = now.toISOString().split('T')[0];
+    const today      = getTodayLocalString(now);
     const jadwalList = jadwalRes.value.data?.jadwal ?? [];
     const jadwalHariIni = jadwalList.find((j) => j.tanggal_kerja === today);
 

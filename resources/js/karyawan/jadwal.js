@@ -23,6 +23,7 @@ import {
     getBulanNama,
     getBadgeHtml,
     renderSkeleton,
+    getTodayLocalString,
     _escapeHtml,
 } from './_utils.js';
 
@@ -167,7 +168,7 @@ function renderCalendar(jadwalList) {
     if (!grid) return;
 
     const jadwalMap = buildJadwalMap(jadwalList);
-    const today     = new Date().toISOString().split('T')[0];
+    const today     = getTodayLocalString();
 
     // Hitung hari pertama bulan dan total hari
     const firstDay = new Date(state.tahun, state.bulan - 1, 1).getDay(); // 0=Minggu
@@ -233,7 +234,7 @@ function renderList(jadwalList) {
     const container = document.getElementById('jadwal-list-container');
     if (!container) return;
 
-    const today = new Date().toISOString().split('T')[0];
+    const today = getTodayLocalString();
 
     if (jadwalList.length === 0) {
         container.innerHTML = `
