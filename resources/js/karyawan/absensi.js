@@ -70,6 +70,8 @@ let leafletKaryawanMarker = null;
 let leafletAreaCircle     = null;
 let leafletPusatMarker    = null;
 
+const STATUS_KEHADIRAN_TERKUNCI = new Set(['izin']);
+
 // ══════════════════════════════════════════════════════════════════════════════
 // 2. INISIALISASI
 // ══════════════════════════════════════════════════════════════════════════════
@@ -162,9 +164,18 @@ async function loadAbsensiStatus() {
     }
 
     const absensi = jadwalHariIni.absensi;
+    const STATUS_TERKUNCI = ['izin']; // TODO: konfirmasi ke enum backend
 
     if (!absensi) {
         setAbsensiState('belum_checkin');
+    } else if (
+        STATUS_TERKUNCI.includes(absensi.status_kehadiran) &&
+        absensi.status_validasi === 'disetujui'
+    ) {
+        setAbsensiState('izin', {
+            status: absensi.status_kehadiran,
+            shift:  jadwalHariIni.shift,
+        });
     } else if (absensi.waktu_check_in && !absensi.waktu_check_out) {
         setAbsensiState('sudah_checkin', {
             waktu_check_in: absensi.waktu_check_in,
@@ -178,6 +189,9 @@ async function loadAbsensiStatus() {
             menit_kerja_normal: absensi.menit_kerja_normal,
             menit_telat:        absensi.menit_telat,
         });
+    } else {
+        // Fallback wajib — cegah silent fallthrough 
+        setAbsensiState('belum_checkin');
     }
 }
 
@@ -212,6 +226,14 @@ function setAbsensiState(state, data = {}) {
             showCheckoutCard(data);
             if (infoText) infoText.textContent =
                 'Absensi hari ini sudah selesai. Sampai jumpa besok!';
+            break;
+        
+        case 'izin':
+            renderIzinState(data.status);
+            hideCheckinCard();
+            hideCheckoutCard();
+            if (infoText) infoText.textContent =
+                'Anda sedang izin/cuti/sakit hari ini. Tidak perlu melakukan absensi.';
             break;
 
         case 'libur':
@@ -297,6 +319,25 @@ function renderLiburState() {
                       d="M20.354 15.354A9 9 0 0 1 8.646 3.646 9.003 9.003 0 0 0 12 21a9.003 9.003 0 0 0 8.354-5.646z"/>
             </svg>
             <span style="font-size:14px;font-weight:700;color:#fff;letter-spacing:0.05em;">LIBUR</span>
+        </div>`;
+}
+
+function renderIzinState(status = 'izin') {
+    const container = document.getElementById('absensi-btn-container');
+    if (!container) return;
+    const label = { izin: 'IZIN', sakit: 'SAKIT', cuti: 'CUTI' }[status] ?? 'IZIN';
+    container.innerHTML = `
+        <div style="width:176px;height:176px;border-radius:50%;
+                    background:linear-gradient(145deg,#0ea5e9,#0369a1);
+                    display:flex;flex-direction:column;align-items:center;
+                    justify-content:center;gap:var(--space-2);
+                    box-shadow:0 8px 32px rgba(14,165,233,0.3);">
+            <svg width="48" height="48" fill="none" stroke="#ffffff" stroke-width="2"
+                 viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round"
+                      d="M9 12h6m-6 4h6m2 5H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5.586a1 1 0 0 1 .707.293l5.414 5.414a1 1 0 0 1 .293.707V19a2 2 0 0 1-2 2z"/>
+            </svg>
+            <span style="font-size:14px;font-weight:700;color:#fff;letter-spacing:0.05em;">${label}</span>
         </div>`;
 }
 
@@ -414,7 +455,7 @@ function updateGpsUI({ status, text, coords = null }) {
 }
 
 function enableAbsensiButton() {
-    if (absensiState === 'selesai' || absensiState === 'libur') return;
+    if (['selesai', 'libur', 'izin'].includes(absensiState)) return;
     const btn = document.getElementById('btn-checkin') ?? document.getElementById('btn-checkout');
     if (!btn) return;
     btn.disabled = false;
