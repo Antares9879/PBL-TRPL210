@@ -528,6 +528,30 @@ function clearGpsWatch(watchId) {
 }
 
 // ══════════════════════════════════════════════════════════════════════════════
+// 9b. LOCAL DATE KEY
+// ══════════════════════════════════════════════════════════════════════════════
+
+/**
+ * Format objek Date ke string "YYYY-MM-DD" berdasarkan waktu LOKAL browser.
+ *
+ * PENTING: jangan pakai `date.toISOString().split('T')[0]` untuk keperluan ini —
+ * toISOString() selalu mengonversi ke UTC. Untuk browser di WIB (UTC+7), pada
+ * pukul 00:00–06:59 waktu lokal, toISOString() masih mengembalikan tanggal
+ * KEMARIN (karena UTC belum rollover), sehingga pencocokan `tanggal_kerja` /
+ * `tanggal_absensi` "hari ini" salah ambil data hari sebelumnya. Selalu pakai
+ * fungsi ini untuk key-matching tanggal "hari ini" di sisi client.
+ *
+ * @param {Date} [date=new Date()]
+ * @returns {string} "YYYY-MM-DD" sesuai tanggal lokal
+ */
+function getTodayLocalString(date = new Date()) {
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, '0');
+    const d = String(date.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
 // 9. DEBOUNCE
 // ══════════════════════════════════════════════════════════════════════════════
 
@@ -565,5 +589,6 @@ export {
     clearGpsWatch,
     haversineDistance,
     debounce,
+    getTodayLocalString,
     _escapeHtml,
 };
