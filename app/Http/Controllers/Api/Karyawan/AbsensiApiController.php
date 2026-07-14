@@ -88,6 +88,8 @@ class AbsensiApiController extends Controller
                 lat:          (float) $request->latitude,
                 lng:          (float) $request->longitude,
                 lokasiValid:  true,
+                terdeteksiFakeGps:   $request->boolean('terdeteksi_fake_gps'),
+                detailFakeGps:       $request->input('detail_fake_gps'),
             );
         } catch (\RuntimeException $e) {
             return response()->json([
@@ -119,9 +121,9 @@ class AbsensiApiController extends Controller
             jenis: \App\Models\AuditLog::JENIS_ABSENSI,
             idReferensi: $hasil['absensi']->id_absensi,
             aksi: \App\Models\AuditLog::AKSI_CREATE,
-            catatan: 'Check-in absensi' . ($hasil['menit_telat'] > 0 
-                ? " (terlambat {$hasil['menit_telat']} menit)" 
-                : ''),
+            catatan: 'Check-in absensi'
+                . ($hasil['menit_telat'] > 0 ? " (terlambat {$hasil['menit_telat']} menit)" : '')
+                . ($request->boolean('terdeteksi_fake_gps') ? ' [PERINGATAN: sempat terdeteksi anomali GPS]' : ''),
             sebelum: null,
             sesudah: $hasil['absensi']->toArray(),
             ipAddress: $request->ip()
@@ -201,6 +203,8 @@ class AbsensiApiController extends Controller
                 lat:         (float) $request->latitude,
                 lng:         (float) $request->longitude,
                 lokasiValid: true,
+                terdeteksiFakeGps:   $request->boolean('terdeteksi_fake_gps'),
+                detailFakeGps:       $request->input('detail_fake_gps'),
             );
         } catch (\RuntimeException $e) {
             return response()->json([

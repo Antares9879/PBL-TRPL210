@@ -24,6 +24,9 @@ class CheckInRequest extends FormRequest
         return [
             'latitude'  => ['required', 'numeric', 'between:-90,90'],
             'longitude' => ['required', 'numeric', 'between:-180,180'],
+            'terdeteksi_fake_gps'         => ['sometimes', 'boolean'],
+            'detail_fake_gps'             => ['sometimes', 'nullable', 'array'],
+            'detail_fake_gps.speed_kmh'   => ['sometimes', 'numeric', 'min:0', 'max:100000'],
         ];
     }
 

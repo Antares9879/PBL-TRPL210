@@ -62,6 +62,8 @@ class Absensi extends Model
         'catatan_penolakan',
         'divalidasi_oleh',
         'waktu_validasi',
+        'pernah_terdeteksi_fake_gps',
+        'detail_deteksi_fake_gps',
     ];
 
     protected $casts = [
@@ -75,6 +77,8 @@ class Absensi extends Model
         'longitude_check_out' => 'float',
         'is_lokasi_valid_in'  => 'boolean',
         'is_lokasi_valid_out' => 'boolean',
+        'pernah_terdeteksi_fake_gps' => 'boolean',
+        'detail_deteksi_fake_gps'    => 'array',
     ];
 
     // ── Konstanta status ──────────────────────────────────────────────────────

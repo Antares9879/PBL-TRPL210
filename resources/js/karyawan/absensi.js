@@ -34,6 +34,7 @@ import {
     formatMinutes,
     formatDistance,
     haversineDistance,
+    detectGpsJump,
     getBadgeHtml,
     watchGps,
     clearGpsWatch,
@@ -51,6 +52,20 @@ const gpsState = { lat: null, lng: null, accuracy: null };
 
 /** @type {number|null} GPS watch ID */
 let gpsWatchId = null;
+
+let gpsHistory = []; // {lat,lng,accuracy,timestamp}, max 5 titik terakhir
+let anomaliBerturut = 0;
+const ANOMALI_THRESHOLD_KUNCI = 1; // kunci setelah 2x anomali berturut-turut
+
+let terkunci = false;
+let recoverySamples = [];
+const RECOVERY_MIN_SAMPLES = 3;
+const RECOVERY_MIN_SPAN_MS = 10000;  // minimal rentang 10 detik
+const RECOVERY_MAX_JITTER_M = 30;    // antar sample recovery harus berdekatan
+
+let sesiPernahAnomali = false;
+let detailAnomaliTerakhir = null; // { speed_kmh } saja — timestamp diisi server
+
 
 /** State absensi hari ini */
 let absensiState = null; // null | 'belum_checkin' | 'sudah_checkin' | 'selesai' | 'libur'
@@ -94,7 +109,7 @@ function bindEvents() {
     // Refresh GPS
     document.getElementById('btn-refresh-gps')?.addEventListener('click', () => {
         clearGpsWatch(gpsWatchId);
-        resetGpsUI();
+        resetGpsUI();  // hanya reset tampilan, bukan gpsHistory/terkunci
         startGpsWatch();
     });
 
@@ -415,17 +430,80 @@ function startGpsWatch() {
 }
 
 function onGpsSuccess({ lat, lng, accuracy }) {
+    const point = { lat, lng, accuracy, timestamp: Date.now() };
+
+    if (terkunci) {
+        handleRecoverySample(point);
+        return;
+    }
+
+    const { suspicious, speedMps } = detectGpsJump(gpsHistory, point);
+    gpsHistory.push(point);
+    if (gpsHistory.length > 5) gpsHistory.shift();
+
+    if (suspicious) {
+        anomaliBerturut += 1;
+        const ekstrem = speedMps > 40 * 5;
+        if (ekstrem || anomaliBerturut >= ANOMALI_THRESHOLD_KUNCI) {
+            lockFakeGps(speedMps);
+            return;
+        }
+    } else {
+        anomaliBerturut = 0;
+    }
+
     const coordText = `${lat.toFixed(6)}, ${lng.toFixed(6)} ±${Math.round(accuracy)}m`;
     updateGpsUI({ status: 'ok', text: 'Lokasi GPS aktif', coords: coordText });
     enableAbsensiButton();
     showRings();
     updateDistanceBar(lat, lng);
+}
 
-    // Update marker karyawan di peta jika sudah terbuka
-    if (leafletMap && leafletKaryawanMarker) {
-        leafletKaryawanMarker.setLatLng([lat, lng]);
-        updateMapDistanceInfo(lat, lng);
+function lockFakeGps(speedMps) {
+    terkunci = true;
+    recoverySamples = [];
+    sesiPernahAnomali = true;
+    detailAnomaliTerakhir = { speed_kmh: Math.round(speedMps * 3.6) };
+    triggerFakeGpsWarning(speedMps);
+}
+
+function handleRecoverySample(point) {
+    if (recoverySamples.length > 0) {
+        const prev = recoverySamples[recoverySamples.length - 1];
+        const jarak = haversineDistance(prev.lat, prev.lng, point.lat, point.lng);
+        if (jarak > RECOVERY_MAX_JITTER_M) {
+            recoverySamples = [point]; // masih goyang/lompat → mulai ulang hitungan
+            updateGpsUI({ status: 'error', text: 'Lokasi belum stabil, menunggu…', coords: '—' });
+            return;
+        }
     }
+    recoverySamples.push(point);
+
+    const span = point.timestamp - recoverySamples[0].timestamp;
+    if (recoverySamples.length >= RECOVERY_MIN_SAMPLES && span >= RECOVERY_MIN_SPAN_MS) {
+        terkunci = false;
+        anomaliBerturut = 0;
+        gpsHistory = [...recoverySamples]; // lanjutkan histori, bukan direset kosong
+        recoverySamples = [];
+        toast('Lokasi sudah stabil, absensi dibuka kembali.', 'info', 3000);
+    } else {
+        updateGpsUI({
+            status: 'pending',
+            text: `Memverifikasi lokasi stabil… (${recoverySamples.length}/${RECOVERY_MIN_SAMPLES})`,
+            coords: '—',
+        });
+    }
+}
+
+function triggerFakeGpsWarning(speedMps) {
+    updateGpsUI({
+        status: 'error',
+        text: `Terdeteksi pergerakan tidak wajar (~${Math.round(speedMps * 3.6)} km/jam). Absensi diblokir.`,
+        coords: '—',
+    });
+    disableAbsensiButton('Lokasi mencurigakan — tekan "Refresh GPS"');
+    hideRings();
+    toast('Sistem mendeteksi indikasi fake GPS. Silakan periksa aplikasi lokasi Anda dan refresh.', 'error', 6000);
 }
 
 function onGpsError(msg) {
@@ -819,7 +897,12 @@ async function doCheckin() {
     try {
         const res = await apiFetch('/api/karyawan/check-in', {
             method: 'POST',
-            body: { latitude: gpsState.lat, longitude: gpsState.lng },
+            body: {
+                latitude: gpsState.lat,
+                longitude: gpsState.lng,
+                terdeteksi_fake_gps: sesiPernahAnomali,
+                detail_fake_gps: detailAnomaliTerakhir,
+            },
         });
 
         if (!res.status) {
@@ -851,7 +934,12 @@ async function doCheckout() {
     try {
         const res = await apiFetch('/api/karyawan/check-out', {
             method: 'POST',
-            body: { latitude: gpsState.lat, longitude: gpsState.lng },
+            body: {
+                latitude: gpsState.lat,
+                longitude: gpsState.lng,
+                terdeteksi_fake_gps: sesiPernahAnomali,
+                detail_fake_gps: detailAnomaliTerakhir,
+            },
         });
 
         if (!res.status) {

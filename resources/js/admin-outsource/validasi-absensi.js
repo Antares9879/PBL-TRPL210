@@ -41,6 +41,7 @@ let currentAbsensiData = null;
 
 // Dropdown alasan penolakan
 const ALASAN_PENOLAKAN = [
+    { value: 'fake_gps_terdeteksi', text: 'Terdeteksi indikasi fake GPS saat absensi' },
     { value: 'lokasi_tidak_valid', text: 'Lokasi GPS tidak valid (>100m dari area)' },
     { value: 'waktu_tidak_sesuai', text: 'Waktu check-in terlalu jauh dari jadwal' },
     { value: 'data_tidak_lengkap', text: 'Data absensi tidak lengkap' },
@@ -150,9 +151,14 @@ function renderValidasi(rows) {
                 ${fmtWaktu(row.waktu_check_out)}</td>
             <td>${renderLokasiBadge(lokasiValid)}</td>
             <td>
+                ${row.pernah_terdeteksi_fake_gps
+                    ? `<span class="badge badge--danger" title="${esc(formatDetailAnomali(row.detail_deteksi_fake_gps))}">⚠ GPS Mencurigakan</span>`
+                    : `<span style="color:#cbd5e1;">—</span>`}
+            </td>
+            <td>
                 ${(row.menit_telat ?? 0) > 0
                     ? `<span style="font-family:'Syne',sans-serif;font-size:12px;font-weight:600;color:#d97706;">
-                           +${row.menit_telat} mnt</span>`
+                        +${row.menit_telat} mnt</span>`
                     : `<span style="color:#94a3b8;font-size:12px;">—</span>`
                 }
             </td>
@@ -316,9 +322,16 @@ async function showSingleApproveModal(id) {
             fmtWaktu(currentAbsensiData.waktu_check_out) || '—';
         document.getElementById('approve-detail-lokasi').textContent = 
             currentAbsensiData.lokasi_check_in || '—';
-        document.getElementById('approve-detail-jarak').textContent = 
-            currentAbsensiData.jarak_check_in || '—';
         
+        const fakeGpsRowApprove = document.getElementById('approve-detail-fakegps-row');
+        if (currentAbsensiData.pernah_terdeteksi_fake_gps) {
+            fakeGpsRowApprove.style.display = '';
+            document.getElementById('approve-detail-fakegps-detail').textContent =
+                formatDetailAnomali(currentAbsensiData.detail_deteksi_fake_gps);
+        } else {
+            fakeGpsRowApprove.style.display = 'none';
+        }
+
         openModal('modal-single-approve');
     } catch (e) {
         console.error('Error showing approve modal:', e);
@@ -378,8 +391,15 @@ async function showSingleRejectModal(id) {
             fmtWaktu(currentAbsensiData.waktu_check_out) || '—';
         document.getElementById('reject-detail-lokasi').textContent = 
             currentAbsensiData.lokasi_check_in || '—';
-        document.getElementById('reject-detail-jarak').textContent = 
-            currentAbsensiData.jarak_check_in || '—';
+        
+        const fakeGpsRowReject = document.getElementById('reject-detail-fakegps-row');
+        if (currentAbsensiData.pernah_terdeteksi_fake_gps) {
+            fakeGpsRowReject.style.display = '';
+            document.getElementById('reject-detail-fakegps-detail').textContent =
+                formatDetailAnomali(currentAbsensiData.detail_deteksi_fake_gps);
+        } else {
+            fakeGpsRowReject.style.display = 'none';
+        }
         
         // Reset form
         document.getElementById('reject-alasan').value = '';
@@ -755,8 +775,13 @@ function injectModalsValidasi() {
                             <td style="color:#0f172a;vertical-align:top;" id="approve-detail-checkout">—</td></tr>
                         <tr><td style="color:#64748b;padding:4px 0;vertical-align:top;">Lokasi Check-in</td>
                             <td style="color:#0f172a;font-size:11px;vertical-align:top;" id="approve-detail-lokasi">—</td></tr>
-                        <tr><td style="color:#64748b;padding:4px 0;vertical-align:top;">Jarak dari Area</td>
-                            <td style="color:#0f172a;vertical-align:top;" id="approve-detail-jarak">—</td></tr>
+                        <tr id="approve-detail-fakegps-row" style="display:none;">
+                            <td style="color:#64748b;padding:4px 0;vertical-align:top;">Status GPS</td>
+                            <td style="vertical-align:top;">
+                                <span class="badge badge--danger">⚠ Terdeteksi Anomali</span>
+                                <div id="approve-detail-fakegps-detail" style="font-size:11px;color:#b91c1c;margin-top:4px;white-space:pre-line;"></div>
+                            </td>
+                        </tr>
                     </table>
                 </div>
                 <p style="font-size:13px;color:#64748b;margin:16px 0;">
@@ -792,8 +817,13 @@ function injectModalsValidasi() {
                             <td style="color:#0f172a;vertical-align:top;" id="reject-detail-checkout">—</td></tr>
                         <tr><td style="color:#64748b;padding:4px 0;vertical-align:top;">Lokasi Check-in</td>
                             <td style="color:#0f172a;font-size:11px;vertical-align:top;" id="reject-detail-lokasi">—</td></tr>
-                        <tr><td style="color:#64748b;padding:4px 0;vertical-align:top;">Jarak dari Area</td>
-                            <td style="color:#0f172a;vertical-align:top;" id="reject-detail-jarak">—</td></tr>
+                        <tr id="reject-detail-fakegps-row" style="display:none;">
+                            <td style="color:#64748b;padding:4px 0;vertical-align:top;">Status GPS</td>
+                            <td style="vertical-align:top;">
+                                <span class="badge badge--danger">⚠ Terdeteksi Anomali</span>
+                                <div id="reject-detail-fakegps-detail" style="font-size:11px;color:#b91c1c;margin-top:4px;white-space:pre-line;"></div>
+                            </td>
+                        </tr>
                     </table>
                 </div>
                 <div class="form-group" style="margin-bottom:12px;">
@@ -1180,6 +1210,15 @@ function getLokasiValid(row) {
 function renderLokasiBadge(valid) {
     if (valid === null || valid === undefined) return `<span class="badge badge--neutral">-</span>`;
     return valid ? `<span class="badge badge--success">Valid</span>` : `<span class="badge badge--danger">Tidak Valid</span>`;
+}
+
+function formatDetailAnomali(events) {
+    if (!Array.isArray(events) || events.length === 0) return '';
+    return events.map(e => {
+        const waktu = e.timestamp ? new Date(e.timestamp).toLocaleTimeString('id-ID') : '—';
+        const jenis = e.jenis === 'checkout' ? 'Check-out' : 'Check-in';
+        return `${jenis}: ~${e.speed_kmh ?? '?'} km/jam @ ${waktu}`;
+    }).join('\n');
 }
 
 function getStatusTelat(absensi) {
