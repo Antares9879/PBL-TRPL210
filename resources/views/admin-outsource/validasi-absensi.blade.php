@@ -45,6 +45,7 @@
                             <th>Check-In</th>
                             <th>Check-Out</th>
                             <th>Lokasi Valid</th>
+                            <th>Status GPS</th>
                             <th>Menit Telat</th>
                             <th>Status</th>
                             <th>Aksi</th>

@@ -955,6 +955,9 @@ class ValidasiAbsensiApiController extends Controller
             ] : null,
             'waktu_check_in'      => $a->waktu_check_in?->format('H:i'),
             'waktu_check_out'     => $a->waktu_check_out?->format('H:i'),
+            'lokasi_check_in'     => $a->latitude_check_in && $a->longitude_check_in 
+                ? "{$a->latitude_check_in}, {$a->longitude_check_in}" 
+                : null,
             'is_lokasi_valid_in'  => $a->is_lokasi_valid_in,
             'is_lokasi_valid_out' => $a->is_lokasi_valid_out,
             'menit_kerja_normal'  => $a->menit_kerja_normal,
@@ -965,6 +968,8 @@ class ValidasiAbsensiApiController extends Controller
             'status_validasi'     => $a->status_validasi,
             'catatan_penolakan'   => $a->catatan_penolakan,
             'waktu_validasi'      => $a->waktu_validasi?->toDateTimeString(),
+            'pernah_terdeteksi_fake_gps' => $a->pernah_terdeteksi_fake_gps,
+            'detail_deteksi_fake_gps'    => $a->detail_deteksi_fake_gps, // sudah array, otomatis ter-JSON-kan di response
         ];
     }
 
@@ -1003,6 +1008,8 @@ class ValidasiAbsensiApiController extends Controller
             'status_validasi'     => $a->status_validasi,
             'catatan_penolakan'   => $a->catatan_penolakan,
             'waktu_validasi'      => $a->waktu_validasi?->toDateTimeString(),
+            'pernah_terdeteksi_fake_gps' => $a->pernah_terdeteksi_fake_gps,
+            'detail_deteksi_fake_gps'    => $a->detail_deteksi_fake_gps, // sudah array, otomatis ter-JSON-kan di response
         ];
     }
 

@@ -53,6 +53,8 @@ class AbsensiService
         float $lat,
         float $lng,
         bool $lokasiValid,
+        bool $terdeteksiFakeGps = false,
+        ?array $detailFakeGps = null,
     ): array {
         // Guard: sudah check-in hari ini?
         $sudahCheckIn = Absensi::where('id_karyawan', $karyawan->id_karyawan)
@@ -133,6 +135,10 @@ class AbsensiService
             'menit_kelebihan'    => 0,
             'status_kehadiran'   => Absensi::STATUS_PENDING,
             'status_validasi'    => Absensi::VALIDASI_MENUNGGU,
+            'pernah_terdeteksi_fake_gps' => $terdeteksiFakeGps,
+            'detail_deteksi_fake_gps'    => $terdeteksiFakeGps
+                ? [$this->buatEventAnomali('checkin', $detailFakeGps)]
+                : null,
         ]);
 
         return [
@@ -165,6 +171,8 @@ class AbsensiService
         float $lat,
         float $lng,
         bool $lokasiValid,
+        bool $terdeteksiFakeGps = false,
+        ?array $detailFakeGps = null,
     ): array {
         $absensi = Absensi::with('jadwal.shift')
             ->where('id_karyawan', $karyawan->id_karyawan)
@@ -182,12 +190,10 @@ class AbsensiService
         $jamMasukJadwal = Carbon::parse(today()->format('Y-m-d') . ' ' . $shift->jam_masuk);
         $jamPulangJadwal= Carbon::parse(today()->format('Y-m-d') . ' ' . $shift->jam_pulang);
 
-        // Handle shift malam: jam_pulang keesokan harinya
         if ($jamPulangJadwal->lte($jamMasukJadwal)) {
             $jamPulangJadwal->addDay();
         }
 
-        // Titik mulai efektif = jam_masuk jadwal (telat tidak tambah waktu kerja)
         $checkInEfektif = Carbon::parse($absensi->waktu_check_in);
         if ($checkInEfektif->lt($jamMasukJadwal)) {
             $checkInEfektif = $jamMasukJadwal;
@@ -196,20 +202,19 @@ class AbsensiService
         $menitKerjaTotal = max(0, $checkInEfektif->diffInMinutes($waktuCheckOut));
         $menitNormalAktual = (int) $jamMasukJadwal->diffInMinutes($jamPulangJadwal);
 
-        // Hitung komponen waktu
         $menitKerjaNormal  = min($menitKerjaTotal, self::MENIT_KERJA_NORMAL_MAKS);
         $menitPulangCepat  = 0;
         $menitKelebihan    = 0;
 
         if ($waktuCheckOut->lt($jamPulangJadwal)) {
-            // Pulang lebih awal dari jadwal
             $menitPulangCepat = (int) $waktuCheckOut->diffInMinutes($jamPulangJadwal);
         } elseif ($waktuCheckOut->gt($jamPulangJadwal)) {
-            // Melewati jam pulang jadwal → kelebihan → Pending Lembur
             $menitKelebihan = (int) $jamPulangJadwal->diffInMinutes($waktuCheckOut);
         }
 
-        $absensi->update([
+        // BAGIAN BARU — ganti langsung array literal di $absensi->update([...])
+        // menjadi variabel $updateData yang dibangun bertahap
+        $updateData = [
             'waktu_check_out'     => $waktuCheckOut,
             'latitude_check_out'  => $lat,
             'longitude_check_out' => $lng,
@@ -217,14 +222,25 @@ class AbsensiService
             'menit_kerja_normal'  => $menitKerjaNormal,
             'menit_pulang_cepat'  => $menitPulangCepat,
             'menit_kelebihan'     => $menitKelebihan,
-        ]);
+        ];
+
+        if ($terdeteksiFakeGps) {
+            $existing   = $absensi->detail_deteksi_fake_gps ?? [];
+            $existing[] = $this->buatEventAnomali('checkout', $detailFakeGps);
+
+            $updateData['pernah_terdeteksi_fake_gps'] = true;
+            $updateData['detail_deteksi_fake_gps']    = $existing;
+        }
+
+        $absensi->update($updateData);
+        // SELESAI BAGIAN BARU
 
         return [
             'absensi'         => $absensi->fresh(),
             'pending_lembur'  => $menitKelebihan > 0,
             'menit_kelebihan' => $menitKelebihan,
             'batas_lembur'    => $menitKelebihan > 0
-                ? today()->addDay()->format('Y-m-d') // H+1
+                ? today()->addDay()->format('Y-m-d')
                 : null,
         ];
     }
@@ -246,5 +262,18 @@ class AbsensiService
         }
 
         return (int) $jadwalMasuk->diffInMinutes($waktuCheckIn);
+    }
+
+    /**
+     * Bentuk satu entri event anomali GPS. Timestamp SELALU dari server,
+     * tidak dipercayakan ke jam client.
+     */
+    private function buatEventAnomali(string $jenis, ?array $detailFakeGps): array
+    {
+        return [
+            'jenis'     => $jenis, // 'checkin' | 'checkout'
+            'speed_kmh' => $detailFakeGps['speed_kmh'] ?? null,
+            'timestamp' => now()->toIso8601String(),
+        ];
     }
 }

@@ -466,6 +466,39 @@ function haversineDistance(lat1, lng1, lat2, lng2) {
 }
 
 /**
+ * Deteksi pergeseran posisi yang tidak wajar (indikasi fake GPS).
+ * Menggunakan toleransi = jumlah accuracy kedua titik, bukan filter biner —
+ * supaya titik dengan accuracy jelek tidak "hilang" dari perbandingan,
+ * cukup diberi margin ketidakpastian yang lebih lebar.
+ *
+ * @param {Array<{lat:number,lng:number,accuracy:number,timestamp:number}>} history
+ * @param {{lat:number,lng:number,accuracy:number,timestamp:number}} point
+ * @param {{maxSpeedMps?:number}} [opts]
+ * @returns {{suspicious:boolean, speedMps:number|null, jarakEfektif:number|null}}
+ */
+function detectGpsJump(history, point, opts = {}) {
+    const maxSpeedMps = opts.maxSpeedMps ?? 40; // ~144 km/h
+
+    if (history.length === 0) {
+        return { suspicious: false, speedMps: null, jarakEfektif: null };
+    }
+
+    const ref = history[history.length - 1]; // selalu bandingkan dgn titik terakhir, bukan "titik terakhir yang cukup akurat"
+    const deltaSec = (point.timestamp - ref.timestamp) / 1000;
+    if (deltaSec <= 0) {
+        return { suspicious: false, speedMps: null, jarakEfektif: null };
+    }
+
+    const jarakMentah = haversineDistance(ref.lat, ref.lng, point.lat, point.lng);
+    const toleransi   = (ref.accuracy ?? 0) + (point.accuracy ?? 0);
+    // Jarak minimum yg tetap terjadi walau asumsikan noise seburuk mungkin
+    const jarakEfektif = Math.max(0, jarakMentah - toleransi);
+
+    const speedMps = jarakEfektif / deltaSec;
+    return { suspicious: speedMps > maxSpeedMps, speedMps, jarakEfektif };
+}
+
+/**
  * Format jarak meter ke string yang mudah dibaca.
  * @param {number} meter
  * @returns {string}
@@ -588,6 +621,7 @@ export {
     watchGps,
     clearGpsWatch,
     haversineDistance,
+    detectGpsJump,
     debounce,
     getTodayLocalString,
     _escapeHtml,
