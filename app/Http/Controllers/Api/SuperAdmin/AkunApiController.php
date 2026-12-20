@@ -9,6 +9,7 @@ use App\Http\Requests\SuperAdmin\ResetPasswordAkunRequest;
 use App\Models\Pengguna;
 use App\Models\AdminOutsourceProfile;
 use App\Models\UserDepartemenProfile;
+use App\Services\SessionRevoker;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -202,6 +203,10 @@ class AkunApiController extends Controller
                 };
             });
 
+            if ($request->status === Pengguna::STATUS_NONAKTIF) {
+                SessionRevoker::cabutSemua($pengguna, Auth::user(), 'akun dinonaktifkan oleh Super Admin');
+            }
+
             $pengguna->refresh()->load([
                 'adminOutsourceProfile.perusahaan:id_perusahaan,nama_perusahaan',
                 'userDepartemenProfile.departemen:id_departemen,nama_departemen',
@@ -276,6 +281,9 @@ class AkunApiController extends Controller
         $pengguna->update([
             'password_hash' => Hash::make($request->password),
         ]);
+
+        $kecuali = $pengguna->id_pengguna === Auth::id() ? session()->getId() : null;
+        SessionRevoker::cabutSemua($pengguna, Auth::user(), 'reset password oleh Super Admin', $kecuali);
 
         Log::info('Password di-reset', [
             'id_pengguna' => $pengguna->id_pengguna,

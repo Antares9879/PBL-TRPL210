@@ -10,6 +10,7 @@ use App\Models\Karyawan;
 use App\Models\Pengguna;
 use App\Models\AuditLog;
 use App\Services\AuditLogService;
+use App\Services\SessionRevoker;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -227,6 +228,10 @@ class KaryawanApiController extends Controller
                 ]);
             });
 
+            if ($request->status === 'nonaktif') {
+                SessionRevoker::cabutSemua($data->pengguna, $this->authenticatedPengguna(), 'karyawan dinonaktifkan via edit');
+            }
+
             $data->refresh()->load([
                 'departemen:id_departemen,nama_departemen,kode_departemen',
                 'pengguna:id_pengguna,email,status,last_login',
@@ -293,6 +298,8 @@ class KaryawanApiController extends Controller
             $data->update(['status' => 'nonaktif']);
             $data->pengguna->update(['status' => Pengguna::STATUS_NONAKTIF]);
         });
+
+        SessionRevoker::cabutSemua($data->pengguna, $this->authenticatedPengguna(), 'karyawan dinonaktifkan');
 
         AuditLogService::catat(
             pengguna:    $this->authenticatedPengguna(),
@@ -377,6 +384,8 @@ class KaryawanApiController extends Controller
         $data->pengguna->update([
             'password_hash' => Hash::make($request->password),
         ]);
+
+        SessionRevoker::cabutSemua($data->pengguna, $this->authenticatedPengguna(), 'reset password oleh Admin Outsource');
 
         AuditLogService::catat(
             pengguna:    $this->authenticatedPengguna(),
